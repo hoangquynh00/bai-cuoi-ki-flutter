@@ -8,6 +8,9 @@ import 'package:my_app/views/pages/thucdon_page.dart';
 import 'package:my_app/views/pages/todo_page.dart';
 import 'package:my_app/views/pages/trangchu_page.dart';
 import 'package:my_app/views/pages/uongnuoc_page.dart';
+import 'package:my_app/views/pages/admin_meal_page.dart';
+import 'package:my_app/views/pages/admin_book_page.dart';
+
 List<Widget> pages = [
   TrangchuPage(),
   ThucdonPage(),
@@ -15,8 +18,10 @@ List<Widget> pages = [
   DocbaoPage(),
   UongnuocPage(),
   TodoPage(),
-
+  AdminMealPage(),
+  AdminBookPage(),
 ];
+
 class WidgetGoc extends StatelessWidget {
   const WidgetGoc({super.key});
 
@@ -27,22 +32,40 @@ class WidgetGoc extends StatelessWidget {
         title: Text("Ứng dụng sức khỏe người ăn chay"),
         centerTitle: true,
         actions: [
-          IconButton(onPressed: () {
-            Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) {
-              return DangnhapPage();
-            },));
-          }, icon: Icon(Icons.logout)),
-          IconButton(onPressed: () {
-            isDarkMoodNotifiers.value = !isDarkMoodNotifiers.value;
-          }, icon: ValueListenableBuilder(valueListenable: isDarkMoodNotifiers, builder: (context, isDarkMode, child) {
-              return isDarkMode? Icon(Icons.dark_mode) : Icon(Icons.light_mode);
-          },))
+          IconButton(
+            onPressed: () {
+              userRoleNotifier.value = "user";
+              authTokenNotifier.value = "";
+              selectedPageNotifiers.value = 0;
+
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(builder: (context) {
+                  return DangnhapPage();
+                }),
+              );
+            },
+            icon: Icon(Icons.logout),
+          ),
+          IconButton(
+            onPressed: () {
+              isDarkMoodNotifiers.value = !isDarkMoodNotifiers.value;
+            },
+            icon: ValueListenableBuilder(
+              valueListenable: isDarkMoodNotifiers,
+              builder: (context, isDarkMode, child) {
+                return isDarkMode ? Icon(Icons.dark_mode) : Icon(Icons.light_mode);
+              },
+            ),
+          )
         ],
       ),
-      body: ValueListenableBuilder(valueListenable: selectedPageNotifiers, builder: 
-      (context, selectedPage, child) {
-        return pages.elementAt(selectedPage);
-      },),
+      body: ValueListenableBuilder(
+        valueListenable: selectedPageNotifiers,
+        builder: (context, selectedPage, child) {
+          return pages.elementAt(selectedPage);
+        },
+      ),
       bottomNavigationBar: NavButtom(),
     );
   }

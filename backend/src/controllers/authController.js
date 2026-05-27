@@ -9,6 +9,7 @@ const signToken = (userId) => {
     { subject: String(userId), expiresIn: "7d" }
   );
 };
+
 exports.register = async (req, res) => {
   try {
     const { email, password, fullName } = req.body;
@@ -30,6 +31,7 @@ exports.register = async (req, res) => {
       email: normalizedEmail,
       passwordHash,
       fullName: fullName || "",
+      role: "user", // 👈 thêm dòng này
     });
 
     return res.status(201).json({
@@ -41,6 +43,7 @@ exports.register = async (req, res) => {
     return res.status(500).json({ message: "Lỗi server." });
   }
 };
+
 exports.login = async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -69,6 +72,7 @@ exports.login = async (req, res) => {
         id: user._id,
         email: user.email,
         fullName: user.fullName,
+        role: user.role, // 👈 thêm dòng này
       },
     });
   } catch (err) {

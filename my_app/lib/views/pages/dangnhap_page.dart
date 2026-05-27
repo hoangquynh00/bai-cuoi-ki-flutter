@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:my_app/data/Notifiers.dart';
 import 'package:my_app/views/widget_goc.dart';
 import 'dangki_page.dart';
 import 'chaomung_page.dart';
@@ -17,7 +18,7 @@ class _DangnhapPageState extends State<DangnhapPage> {
   final passCtrl = TextEditingController();
 
   String get baseUrl {
-    return "http://localhost:5000";
+    return "http://127.0.0.1:5000";
   }
 
   Future<void> dangNhap() async {
@@ -34,6 +35,10 @@ class _DangnhapPageState extends State<DangnhapPage> {
       final data = jsonDecode(res.body);
 
       if (res.statusCode == 200) {
+        authTokenNotifier.value = data["token"] ?? "";
+        userRoleNotifier.value = data["user"]["role"] ?? "user";
+        selectedPageNotifiers.value = 0;
+
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(builder: (_) => const WidgetGoc()),
@@ -58,7 +63,6 @@ class _DangnhapPageState extends State<DangnhapPage> {
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () {
-            // 🔥 QUAY VỀ TRANG CHÀO MỪNG (KHÔNG ĐEN MÀN HÌNH)
             Navigator.pushReplacement(
               context,
               MaterialPageRoute(builder: (_) => const ChaomungPage()),

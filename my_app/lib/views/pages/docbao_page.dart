@@ -1,130 +1,161 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'docbao_detail_page.dart';
 
-class DocbaoPage extends StatelessWidget {
+class DocbaoPage extends StatefulWidget {
   const DocbaoPage({super.key});
+
+  @override
+  State<DocbaoPage> createState() => _DocbaoPageState();
+}
+
+class _DocbaoPageState extends State<DocbaoPage> {
+  final heightCtrl = TextEditingController();
+  final weightCtrl = TextEditingController();
+
+  double? bmi;
+  bool isLoading = false;
+  String message = "";
+  List books = [];
+
+  Future<void> loadBooks() async {
+    final double h = double.tryParse(heightCtrl.text) ?? 0;
+    final double w = double.tryParse(weightCtrl.text) ?? 0;
+
+    if (h <= 0 || w <= 0) {
+      setState(() {
+        message = "Vui lòng nhập chiều cao và cân nặng hợp lệ.";
+      });
+      return;
+    }
+
+    final hMeter = h / 100;
+    final kq = w / (hMeter * hMeter);
+
+    setState(() {
+      bmi = kq;
+      isLoading = true;
+      message = "";
+      books = [];
+    });
+
+    try {
+      final url = Uri.parse("http://localhost:5000/api/books?bmi=$kq");
+      final res = await http.get(url);
+
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body);
+
+        setState(() {
+          books = data;
+          if (books.isEmpty) {
+            message = "Chưa có sách/bài đọc phù hợp với BMI này.";
+          }
+        });
+      } else {
+        setState(() {
+          message = "Không lấy được dữ liệu sách.";
+        });
+      }
+    } catch (e) {
+      setState(() {
+        message = "Lỗi kết nối backend: $e";
+      });
+    }
+
+    setState(() {
+      isLoading = false;
+    });
+  }
+
+  @override
+  void dispose() {
+    heightCtrl.dispose();
+    weightCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-
-        // ===== BÀI 1 =====
-        _item(
-          context,
-          title: "🥦 Lợi ích của ăn chay",
-          subtitle: "Ăn chay giúp cơ thể khỏe mạnh hơn",
-          content:
-              "Ăn chay không chỉ là một chế độ ăn uống mà còn là một lối sống "
-              "lành mạnh đang được nhiều người lựa chọn trong xã hội hiện đại.\n\n"
-              "Chế độ ăn chay giúp giảm nguy cơ mắc các bệnh tim mạch, cao huyết áp "
-              "và tiểu đường. Rau củ và các loại đậu cung cấp nhiều chất xơ, "
-              "vitamin và khoáng chất cần thiết cho cơ thể.\n\n"
-              "Ngoài ra, ăn chay còn giúp tinh thần thư thái, giảm căng thẳng "
-              "và tăng cường năng lượng tích cực mỗi ngày.",
+        Container(
+          padding: const EdgeInsets.all(16),
+          margin: const EdgeInsets.only(bottom: 16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.05),
+                blurRadius: 8,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Column(
+            children: [
+              const Text(
+                "📚 Gợi ý đọc sách theo BMI",
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: heightCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: "Chiều cao (cm)",
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: weightCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: "Cân nặng (kg)",
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: isLoading ? null : loadBooks,
+                  child: Text(isLoading ? "Đang tải..." : "Tính BMI & gợi ý sách"),
+                ),
+              ),
+              if (bmi != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  "BMI của bạn: ${bmi!.toStringAsFixed(1)}",
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ],
+            ],
+          ),
         ),
 
-        // ===== BÀI 2 =====
-        _item(
-          context,
-          title: "🌱 Ăn chay và môi trường",
-          subtitle: "Ăn chay giúp bảo vệ trái đất",
-          content:
-              "Ăn chay được xem là một trong những giải pháp bền vững giúp "
-              "bảo vệ môi trường sống.\n\n"
-              "Ngành chăn nuôi tiêu thụ nhiều tài nguyên nước và thải ra "
-              "lượng lớn khí nhà kính. Việc giảm tiêu thụ thịt sẽ giúp "
-              "giảm áp lực lên môi trường.\n\n"
-              "Mỗi bữa ăn chay là một hành động nhỏ góp phần bảo vệ "
-              "trái đất xanh hơn.",
-        ),
+        if (message.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Text(message),
+          ),
 
-        // ===== BÀI 3 =====
-        _item(
-          context,
-          title: "🍀 Thiền và lối sống xanh",
-          subtitle: "Giữ tâm trí bình an mỗi ngày",
-          content:
-              "Thiền giúp con người quay về với hiện tại và lắng nghe "
-              "cảm xúc của chính mình.\n\n"
-              "Chỉ cần vài phút thiền mỗi ngày, bạn có thể giảm căng thẳng, "
-              "lo âu và tìm lại sự cân bằng trong cuộc sống.\n\n"
-              "Kết hợp thiền với lối sống xanh sẽ mang lại sự hài hòa "
-              "giữa thể chất và tinh thần.",
-        ),
-
-        // ===== BÀI 4 =====
-        _item(
-          context,
-          title: "🥗 Bữa sáng chay đơn giản",
-          subtitle: "Khởi đầu ngày mới nhẹ nhàng",
-          content:
-              "Bữa sáng là bữa ăn quan trọng giúp cung cấp năng lượng "
-              "cho cả ngày dài.\n\n"
-              "Một bữa sáng chay đơn giản có thể gồm cháo yến mạch, "
-              "bánh mì nguyên cám hoặc trái cây tươi.\n\n"
-              "Ăn sáng lành mạnh giúp tinh thần tỉnh táo và làm việc hiệu quả hơn.",
-        ),
-
-        // ===== BÀI 5 =====
-        _item(
-          context,
-          title: "🍵 Uống trà và sức khỏe",
-          subtitle: "Thói quen tốt mỗi ngày",
-          content:
-              "Uống trà là một thói quen tốt cho sức khỏe nếu được "
-              "thực hiện đúng cách.\n\n"
-              "Trà xanh giúp chống oxy hóa, hỗ trợ tiêu hóa "
-              "và giúp cơ thể thư giãn.\n\n"
-              "Một tách trà ấm mỗi ngày có thể mang lại "
-              "cảm giác bình yên và dễ chịu.",
-        ),
-
-        // ===== BÀI 6 =====
-        _item(
-          context,
-          title: "🥕 Rau củ theo mùa",
-          subtitle: "Lựa chọn thực phẩm thông minh",
-          content:
-              "Rau củ theo mùa thường tươi ngon và giàu dinh dưỡng hơn.\n\n"
-              "Việc sử dụng rau củ theo mùa còn giúp giảm chi phí "
-              "và bảo vệ môi trường.\n\n"
-              "Hãy ưu tiên lựa chọn thực phẩm địa phương "
-              "và theo mùa để có bữa ăn lành mạnh.",
-        ),
-
-        // ===== BÀI 7 =====
-        _item(
-          context,
-          title: "🧘‍♀️ Tập thể dục nhẹ mỗi ngày",
-          subtitle: "Giữ cơ thể linh hoạt",
-          content:
-              "Không cần tập luyện quá nặng, chỉ cần vận động nhẹ "
-              "mỗi ngày cũng mang lại nhiều lợi ích.\n\n"
-              "Đi bộ, yoga hoặc giãn cơ giúp cải thiện sức khỏe "
-              "và giảm căng thẳng.\n\n"
-              "Duy trì thói quen vận động giúp cơ thể "
-              "luôn dẻo dai và tràn đầy năng lượng.",
-        ),
-
-        // ===== BÀI 8 =====
-        _item(
-          context,
-          title: "💚 Yêu thương bản thân",
-          subtitle: "Bắt đầu từ những điều nhỏ",
-          content:
-              "Yêu thương bản thân là nền tảng của một cuộc sống hạnh phúc.\n\n"
-              "Hãy dành thời gian chăm sóc sức khỏe, ăn uống lành mạnh "
-              "và nghỉ ngơi hợp lý.\n\n"
-              "Những thay đổi nhỏ mỗi ngày sẽ tạo nên "
-              "sự khác biệt lớn trong tương lai.",
-        ),
+        ...books.map((book) {
+          return _item(
+            context,
+            title: book["title"] ?? "",
+            subtitle: book["description"] ?? "",
+            content: book["content"] ?? book["description"] ?? "",
+          );
+        }).toList(),
       ],
     );
   }
 
-  // ===== ITEM DÙNG CHUNG =====
   Widget _item(
     BuildContext context, {
     required String title,

@@ -11,6 +11,10 @@ app.use(cors());
 app.use(express.json());
 
 app.use('/api/auth', require('./src/routes/auth'));
+app.use('/api/meals', require('./src/routes/meal'));
+app.use('/api/books', require('./src/routes/book'));
+app.use('/api/waters', require('./src/routes/water'));
+app.use('/api/notes', require('./src/routes/note'));
 
 app.get('/', (req, res) => {
   res.json({

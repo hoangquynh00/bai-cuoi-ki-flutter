@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 class ThucdonPage extends StatefulWidget {
   const ThucdonPage({super.key});
@@ -13,8 +15,9 @@ class _ThucdonPageState extends State<ThucdonPage> {
 
   double? bmi;
   String goiY = "";
+  bool isLoading = false;
 
-  void tinhBMI() {
+  Future<void> tinhBMI() async {
     final double h = double.tryParse(heightCtrl.text) ?? 0;
     final double w = double.tryParse(weightCtrl.text) ?? 0;
 
@@ -23,35 +26,47 @@ class _ThucdonPageState extends State<ThucdonPage> {
     final double hMeter = h / 100;
     final double kq = w / (hMeter * hMeter);
 
-    String menu = "";
+    setState(() {
+      bmi = kq;
+      isLoading = true;
+      goiY = "";
+    });
 
-    if (kq < 18.5) {
-      menu = """
-Bạn gầy – nên tăng cân lành mạnh 🌱
-• Cháo yến mạch + sữa hạt
-• Cơm gạo lứt + đậu hũ kho
-• Sinh tố chuối + bơ + sữa đậu nành
+    try {
+      final url = Uri.parse("http://localhost:5000/api/meals?bmi=$kq");
+
+      final response = await http.get(url);
+
+      if (response.statusCode == 200) {
+        final List data = jsonDecode(response.body);
+
+        if (data.isEmpty) {
+          goiY = "Chưa có thực đơn phù hợp với BMI này.";
+        } else {
+          goiY = data.map((meal) {
+            return """
+• ${meal["name"] ?? ""}
+${meal["description"] ?? ""}
 """;
-    } else if (kq < 25) {
-      menu = """
-Cân nặng lý tưởng 💚
-• Cơm gạo lứt + rau luộc + nấm
-• Salad đậu gà / đậu lăng
-• Canh rong biển / canh rau củ
-""";
-    } else {
-      menu = """
-Thừa cân – nên ăn nhẹ 🍀
-• Salad rau xanh + trái cây ít ngọt
-• Canh rau củ thanh đạm
-• Đậu hũ hấp / luộc
-""";
+          }).join("\n");
+        }
+      } else {
+        goiY = "Không lấy được thực đơn từ server.";
+      }
+    } catch (e) {
+      goiY = "Lỗi kết nối backend: $e";
     }
 
     setState(() {
-      bmi = kq;
-      goiY = menu;
+      isLoading = false;
     });
+  }
+
+  @override
+  void dispose() {
+    heightCtrl.dispose();
+    weightCtrl.dispose();
+    super.dispose();
   }
 
   @override
@@ -111,8 +126,12 @@ Thừa cân – nên ăn nhẹ 🍀
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: tinhBMI,
-                  child: const Text("Tính BMI & gợi ý thực đơn"),
+                  onPressed: isLoading ? null : tinhBMI,
+                  child: Text(
+                    isLoading
+                        ? "Đang tải thực đơn..."
+                        : "Tính BMI & gợi ý thực đơn",
+                  ),
                 ),
               ),
 

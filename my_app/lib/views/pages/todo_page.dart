@@ -1,4 +1,7 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:my_app/data/Notifiers.dart';
 
 class TodoPage extends StatefulWidget {
   const TodoPage({super.key});
@@ -9,33 +12,95 @@ class TodoPage extends StatefulWidget {
 
 class _TodoPageState extends State<TodoPage> {
   final TextEditingController todoCtrl = TextEditingController();
-  final List<String> todos = [];
+  List notes = [];
+  bool isLoading = true;
+  String message = "";
 
-  // ================= THÊM =================
-  void addTodo() {
+  @override
+  void initState() {
+    super.initState();
+    loadNotes();
+  }
+
+  Future<void> loadNotes() async {
+    try {
+      final res = await http.get(
+        Uri.parse("http://127.0.0.1:5000/api/notes"),
+        headers: {
+          "Authorization": "Bearer ${authTokenNotifier.value}",
+        },
+      );
+
+      if (res.statusCode == 200) {
+        setState(() {
+          notes = jsonDecode(res.body);
+          isLoading = false;
+        });
+      } else {
+        setState(() {
+          message = "Không lấy được ghi chú";
+          isLoading = false;
+        });
+      }
+    } catch (e) {
+      setState(() {
+        message = "Lỗi kết nối server: $e";
+        isLoading = false;
+      });
+    }
+  }
+
+  Future<void> addTodo() async {
     if (todoCtrl.text.trim().isEmpty) return;
 
-    setState(() {
-      todos.add(todoCtrl.text.trim());
-      todoCtrl.clear();
-    });
+    try {
+      final res = await http.post(
+        Uri.parse("http://127.0.0.1:5000/api/notes"),
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer ${authTokenNotifier.value}",
+        },
+        body: jsonEncode({
+          "text": todoCtrl.text.trim(),
+        }),
+      );
+
+      if (res.statusCode == 201) {
+        todoCtrl.clear();
+        loadNotes();
+      }
+    } catch (e) {
+      setState(() {
+        message = "Lỗi thêm ghi chú: $e";
+      });
+    }
   }
 
-  // ================= XÓA =================
-  void deleteTodo(int index) {
-    setState(() {
-      todos.removeAt(index);
-    });
+  Future<void> deleteTodo(String id) async {
+    try {
+      await http.delete(
+        Uri.parse("http://127.0.0.1:5000/api/notes/$id"),
+        headers: {
+          "Authorization": "Bearer ${authTokenNotifier.value}",
+        },
+      );
+
+      loadNotes();
+    } catch (e) {
+      setState(() {
+        message = "Lỗi xóa ghi chú: $e";
+      });
+    }
   }
 
-  // ================= SỬA =================
   void editTodo(int index) {
-    final editCtrl = TextEditingController(text: todos[index]);
+    final note = notes[index];
+    final editCtrl = TextEditingController(text: note["text"] ?? "");
 
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text("Sửa công việc"),
+        title: const Text("Sửa ghi chú"),
         content: TextField(
           controller: editCtrl,
           autofocus: true,
@@ -46,12 +111,22 @@ class _TodoPageState extends State<TodoPage> {
             child: const Text("Hủy"),
           ),
           ElevatedButton(
-            onPressed: () {
+            onPressed: () async {
               if (editCtrl.text.trim().isEmpty) return;
-              setState(() {
-                todos[index] = editCtrl.text.trim();
-              });
+
+              await http.put(
+                Uri.parse("http://127.0.0.1:5000/api/notes/${note["_id"]}"),
+                headers: {
+                  "Content-Type": "application/json",
+                  "Authorization": "Bearer ${authTokenNotifier.value}",
+                },
+                body: jsonEncode({
+                  "text": editCtrl.text.trim(),
+                }),
+              );
+
               Navigator.pop(context);
+              loadNotes();
             },
             child: const Text("Lưu"),
           ),
@@ -62,14 +137,17 @@ class _TodoPageState extends State<TodoPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text("To-Do List"),
+        title: const Text("Ghi chú"),
         centerTitle: true,
       ),
       body: Column(
         children: [
-          // ====== INPUT ======
           Padding(
             padding: const EdgeInsets.all(16),
             child: Row(
@@ -78,7 +156,7 @@ class _TodoPageState extends State<TodoPage> {
                   child: TextField(
                     controller: todoCtrl,
                     decoration: const InputDecoration(
-                      hintText: "Nhập công việc...",
+                      hintText: "Nhập ghi chú...",
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -92,22 +170,29 @@ class _TodoPageState extends State<TodoPage> {
             ),
           ),
 
-          // ====== LIST ======
+          if (message.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: Text(message),
+            ),
+
           Expanded(
-            child: todos.isEmpty
+            child: notes.isEmpty
                 ? const Center(
-                    child: Text("Chưa có công việc nào"),
+                    child: Text("Chưa có ghi chú nào"),
                   )
                 : ListView.builder(
-                    itemCount: todos.length,
+                    itemCount: notes.length,
                     itemBuilder: (context, index) {
+                      final note = notes[index];
+
                       return Card(
                         margin: const EdgeInsets.symmetric(
                           horizontal: 16,
                           vertical: 6,
                         ),
                         child: ListTile(
-                          title: Text(todos[index]),
+                          title: Text(note["text"] ?? ""),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -117,7 +202,7 @@ class _TodoPageState extends State<TodoPage> {
                               ),
                               IconButton(
                                 icon: const Icon(Icons.delete),
-                                onPressed: () => deleteTodo(index),
+                                onPressed: () => deleteTodo(note["_id"]),
                               ),
                             ],
                           ),

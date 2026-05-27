@@ -12,8 +12,11 @@ class _TheducPageState extends State<TheducPage> {
   Timer? _timer;
   bool _running = false;
 
-  int total = 5 * 60;      // tổng giây
-  int remain = 5 * 60;     // còn lại
+  final TextEditingController minuteCtrl = TextEditingController();
+
+  int total = 5 * 60;
+  int remain = 5 * 60;
+  String workoutName = "Bài tập tự chọn";
 
   String fmt(int s) {
     if (s < 0) s = 0;
@@ -34,10 +37,11 @@ class _TheducPageState extends State<TheducPage> {
         _timer?.cancel();
         setState(() => _running = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Hoàn thành!")),
+          SnackBar(content: Text("Hoàn thành $workoutName!")),
         );
         return;
       }
+
       setState(() => remain--);
     });
   }
@@ -55,22 +59,37 @@ class _TheducPageState extends State<TheducPage> {
     });
   }
 
-  void setWorkout(int minutes) {
-    final sec = minutes * 60;
-    total = sec <= 0 ? 60 : sec; // tránh 0
-    remain = total;
-    pause();
-    start();
+  void setCustomWorkout() {
+    final minutes = int.tryParse(minuteCtrl.text.trim()) ?? 0;
+
+    if (minutes <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Vui lòng nhập số phút hợp lệ")),
+      );
+      return;
+    }
+
+    _timer?.cancel();
+
+    setState(() {
+      workoutName = "Bài tập $minutes phút";
+      total = minutes * 60;
+      remain = total;
+      _running = false;
+    });
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    minuteCtrl.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final progress = total == 0 ? 0.0 : remain / total;
+
     return SingleChildScrollView(
       child: Center(
         child: Container(
@@ -99,9 +118,20 @@ class _TheducPageState extends State<TheducPage> {
                   color: Color(0xFF263238),
                 ),
               ),
+
               const SizedBox(height: 12),
 
-              // Khung đếm giờ
+              Text(
+                workoutName,
+                style: const TextStyle(
+                  fontSize: 15,
+                  color: Color(0xFF455A64),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+
+              const SizedBox(height: 12),
+
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(vertical: 18),
@@ -110,21 +140,52 @@ class _TheducPageState extends State<TheducPage> {
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(color: const Color(0xFFE0E7E4)),
                 ),
-                child: Center(
-                  child: Text(
-                    fmt(remain),
-                    style: const TextStyle(
-                      fontSize: 44,
-                      fontWeight: FontWeight.w900,
-                      color: Color(0xFF263238),
+                child: Column(
+                  children: [
+                    Text(
+                      fmt(remain),
+                      style: const TextStyle(
+                        fontSize: 44,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF263238),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    LinearProgressIndicator(
+                      value: 1 - progress,
+                      minHeight: 8,
+                      backgroundColor: Colors.grey.shade300,
+                      color: const Color(0xFF5A7F71),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: minuteCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: "Nhập số phút tập",
+                        hintText: "Ví dụ: 20",
+                        border: OutlineInputBorder(),
+                      ),
                     ),
                   ),
-                ),
+                  const SizedBox(width: 10),
+                  ElevatedButton(
+                    onPressed: _running ? null : setCustomWorkout,
+                    child: const Text("Set"),
+                  ),
+                ],
               ),
 
               const SizedBox(height: 14),
 
-              // Nút điều khiển
               Row(
                 children: [
                   Expanded(
@@ -170,33 +231,27 @@ class _TheducPageState extends State<TheducPage> {
               ),
 
               const SizedBox(height: 18),
+
               const Text(
-                "Bài hướng dẫn",
+                "Gợi ý nhanh",
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
                   color: Color(0xFF263238),
                 ),
               ),
+
               const SizedBox(height: 10),
 
-              // 3 bài hướng dẫn (tối giản)
-              _item(
-                title: "🧘 Thiền 5 phút",
-                desc: "Hít sâu – thở chậm, thư giãn vai gáy.",
-                onTap: () => setWorkout(5),
-              ),
-              const SizedBox(height: 10),
-              _item(
-                title: "🏃 Chạy bộ 15 phút",
-                desc: "Khởi động nhẹ, chạy chậm, thả lỏng.",
-                onTap: () => setWorkout(15),
-              ),
-              const SizedBox(height: 10),
-              _item(
-                title: "🤸 Vận động nhẹ 10 phút",
-                desc: "Giãn cơ, xoay khớp, vươn người.",
-                onTap: () => setWorkout(10),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  _quickButton("5 phút", 5),
+                  _quickButton("10 phút", 10),
+                  _quickButton("15 phút", 15),
+                  _quickButton("30 phút", 30),
+                ],
               ),
             ],
           ),
@@ -205,53 +260,15 @@ class _TheducPageState extends State<TheducPage> {
     );
   }
 
-  Widget _item({
-    required String title,
-    required String desc,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(18),
-      onTap: onTap,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF2F6F4),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFE0E7E4)),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF263238),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    desc,
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      color: Color(0xFF455A64),
-                      height: 1.3,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            const Icon(Icons.play_circle_fill, color: Color(0xFF5A7F71)),
-          ],
-        ),
-      ),
+  Widget _quickButton(String label, int minutes) {
+    return OutlinedButton(
+      onPressed: _running
+          ? null
+          : () {
+              minuteCtrl.text = minutes.toString();
+              setCustomWorkout();
+            },
+      child: Text(label),
     );
   }
 }

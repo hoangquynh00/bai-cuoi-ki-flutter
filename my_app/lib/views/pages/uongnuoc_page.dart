@@ -1,4 +1,7 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:my_app/data/Notifiers.dart';
 
 class UongnuocPage extends StatefulWidget {
   const UongnuocPage({super.key});
@@ -9,10 +12,72 @@ class UongnuocPage extends StatefulWidget {
 
 class _UongnuocPageState extends State<UongnuocPage> {
   List<bool> daUong = List.generate(8, (_) => false);
+  bool isLoading = true;
+  String message = "";
+
+  @override
+  void initState() {
+    super.initState();
+    loadTodayWater();
+  }
+
+  Future<void> loadTodayWater() async {
+    try {
+      final res = await http.get(
+        Uri.parse("http://127.0.0.1:5000/api/waters/today"),
+        headers: {
+          "Authorization": "Bearer ${authTokenNotifier.value}",
+        },
+      );
+
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body);
+        final cups = data["cups"] as List;
+
+        setState(() {
+          daUong = cups.map((e) => e == true).toList();
+          isLoading = false;
+        });
+      } else {
+        setState(() {
+          message = "Không lấy được dữ liệu uống nước";
+          isLoading = false;
+        });
+      }
+    } catch (e) {
+      setState(() {
+        message = "Lỗi kết nối server: $e";
+        isLoading = false;
+      });
+    }
+  }
+
+  Future<void> saveTodayWater() async {
+    try {
+      await http.put(
+        Uri.parse("http://127.0.0.1:5000/api/waters/today"),
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer ${authTokenNotifier.value}",
+        },
+        body: jsonEncode({
+          "cups": daUong,
+        }),
+      );
+    } catch (e) {
+      setState(() {
+        message = "Lỗi lưu dữ liệu: $e";
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView( // ✅ chống overflow
+    if (isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    return SingleChildScrollView(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -29,9 +94,15 @@ class _UongnuocPageState extends State<UongnuocPage> {
             ),
             const SizedBox(height: 20),
 
+            if (message.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(message),
+              ),
+
             GridView.builder(
-              shrinkWrap: true, // ✅ cho GridView co theo nội dung
-              physics: const NeverScrollableScrollPhysics(), // ✅ tránh scroll lồng
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
               itemCount: daUong.length,
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 4,
@@ -42,7 +113,10 @@ class _UongnuocPageState extends State<UongnuocPage> {
                 final checked = daUong[index];
                 return GestureDetector(
                   onTap: () {
-                    setState(() => daUong[index] = !daUong[index]);
+                    setState(() {
+                      daUong[index] = !daUong[index];
+                    });
+                    saveTodayWater();
                   },
                   child: Container(
                     decoration: BoxDecoration(
